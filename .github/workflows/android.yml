@@ -1,0 +1,70 @@
+
+name: ROACH CHAOS - Android APK Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-22.04
+
+    container:
+      image: barichello/godot-ci:4.3.0
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify project files
+        run: |
+          if [ ! -f project.godot ]; then
+            echo "ERROR: project.godot not found in repository root!"
+            exit 1
+          fi
+
+          if [ ! -f export_presets.cfg ]; then
+            echo "ERROR: export_presets.cfg not found!"
+            exit 1
+          fi
+
+          echo "Project files found."
+
+      - name: Import Godot project
+        run: |
+          godot --headless --editor --path . --import
+
+      - name: Create build directory
+        run: mkdir -p build
+
+      - name: Build Android APK
+        run: |
+          godot --headless \
+            --path . \
+            --export-debug "Android" \
+            build/ROACH_CHAOS.apk
+
+      - name: Verify APK
+        run: |
+          if [ ! -s build/ROACH_CHAOS.apk ]; then
+            echo "ERROR: APK was not generated!"
+            exit 1
+          fi
+
+          echo "APK generated successfully."
+          ls -lh build/ROACH_CHAOS.apk
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ROACH-CHAOS-Android-APK
+          path: build/ROACH_CHAOS.apk
+          if-no-files-found: error
+          retention-days: 14
