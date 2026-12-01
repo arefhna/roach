@@ -1,5 +1,5 @@
 
-name: ROACH CHAOS - Android APK Build
+name: ROACH CHAOS Android Build
 
 on:
   workflow_dispatch:
@@ -12,46 +12,40 @@ permissions:
   contents: read
 
 jobs:
-  build-android:
+  build:
     name: Build Android APK
     runs-on: ubuntu-22.04
 
-    env:
-      GODOT_VERSION: 4.3
-      ANDROID_HOME: /usr/local/lib/android/sdk
-
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Java
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
 
-      - name: Install Android SDK packages
+      - name: Install Android packages
         run: |
-          yes | sdkmanager --licenses || true
+          yes | sdkmanager --licenses
 
           sdkmanager \
             "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0" \
-            "cmdline-tools;latest" \
-            "cmake;3.10.2.4988404" \
             "ndk;23.2.8568313"
 
       - name: Download Godot 4.3
         run: |
-          wget -q \
-            https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          wget -q https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
 
-          wget -q \
-            https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          wget -q https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
 
           unzip -q Godot_v4.3-stable_linux.x86_64.zip
 
@@ -61,10 +55,9 @@ jobs:
 
           godot --version
 
-      - name: Install Godot export templates
+      - name: Install Export Templates
         run: |
           mkdir -p ~/.local/share/godot/export_templates/4.3.stable
-
           mkdir -p /tmp/godot_templates
 
           unzip -q Godot_v4.3-stable_export_templates.tpz \
@@ -73,12 +66,11 @@ jobs:
           cp -r /tmp/godot_templates/templates/. \
             ~/.local/share/godot/export_templates/4.3.stable/
 
-      - name: Configure Android export
+      - name: Configure Android
         run: |
           mkdir -p ~/.config/godot
 
           keytool -genkeypair \
-            -v \
             -keystore ~/debug.keystore \
             -storepass android \
             -alias androiddebugkey \
@@ -88,9 +80,7 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-          SETTINGS=~/.config/godot/editor_settings-4.3.tres
-
-          cat > "$SETTINGS" <<EOF
+          cat > ~/.config/godot/editor_settings-4.3.tres <<EOF
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
@@ -101,14 +91,14 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
-      - name: Verify project
+      - name: Verify Project
         run: |
           test -f project.godot
           test -f export_presets.cfg
 
           echo "Project files verified."
 
-      - name: Import project
+      - name: Import Project
         run: |
           godot --headless --editor --path . --import
 
@@ -124,7 +114,6 @@ jobs:
       - name: Verify APK
         run: |
           test -s build/ROACH_CHAOS.apk
-
           ls -lh build/ROACH_CHAOS.apk
 
       - name: Upload APK
